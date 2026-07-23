@@ -1,0 +1,95 @@
+enum PaymentStatus {
+  unpaid
+  paid
+}
+
+model Booking {
+  id         String  @id @default(uuid())
+  bookingRef String? @unique // Human-readable reference (e.g., JP-X7K9M2)
+  // Bookings created together (multi-service in one request) share a bookingGroupId.
+  // Used to roll up dashboard display, confirm/deny/cancel/complete in lockstep,
+  // dedupe reminders, generate combined receipts, and create one Nylas event for the block.
+  bookingGroupId String?
+  businessId String
+  serviceId  String
+
+  // Service information at time of booking (for historical accuracy)
+  serviceTitle    String? // Title at time of booking (prevents retroactive changes on receipts)
+  serviceDuration Int?    // Duration in minutes at time of booking
+
+  // Customer information
+  customerId    String  // Reference to the Customer model
+  customerName  String? // Name at time of booking (for historical accuracy)
+  customerEmail String? // Email at time of booking (for historical accuracy)
+  customerPhone String? // Phone at time of booking (for historical accuracy)
+
+  // Customer address (for mobile businesses)
+  customerAddress      String? // Street address for mobile service
+  customerCity         String? // City/Parish
+  customerCountry      String? // Country
+  customerArrivalNotes String? // Parking / gate code / unit, etc. (mobile)
+
+  // Appointment times
+  startTime DateTime
+  endTime   DateTime
+
+  // Nylas event information
+  nylasEventId String? // Store the Nylas event ID for reference
+
+  // Status
+  status String?
+
+  // Optional notes
+  notes String?
+
+  // Price at time of booking (copied from service to prevent retroactive changes)
+  price Decimal? @db.Decimal(10, 2)
+
+  // Currency at time of booking ("JMD"/"USD"), snapshotted like price so historical
+  // bookings keep their currency even if the business later switches.
+  currency String?
+
+  // Deposit information
+  depositPercentage Int?     // The deposit percentage at time of booking (0-100)
+  depositAmount     Decimal? @db.Decimal(10, 2) // The deposit amount charged
+  isDepositPayment  Boolean  @default(false) // True if customer paid deposit (vs full amount)
+
+  paymentStatus PaymentStatus @default(unpaid)
+  paymentProcessor String? // "inkress", "cash", "bank_transfer" (or "paypal" for historical bookings)
+  refundProcessed Boolean @default(false) // Track if business has processed refund for cancelled paid bookings
+  cancellationReason String? // Optional note the business gives when cancelling — shown to the customer
+
+  // Bank transfer review waypoint. paymentStatus stays `unpaid` until the business
+  // confirms the receipt; transferStatus tracks the proof submission separately.
+  transferReceiptUrl  String? // Uploaded receipt/screenshot URL
+  transferReceiptType String? // "image" or "pdf"
+  transferStatus      String? // null | "submitted" (awaiting review) | "rejected"
+  reminderSent Boolean @default(false) // Track if 24-hour reminder email has been sent
+  reminderSent30Min Boolean @default(false) // Track if 30-minute reminder email has been sent
+
+  // Tax information
+  taxAmount Decimal? @db.Decimal(10, 2) // Tax charged on this booking
+  taxRate   Decimal? @db.Decimal(5, 2)  // Tax rate applied (stored for record keeping)
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  service  Service  @relation(fields: [serviceId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([businessId])
+  @@index([serviceId])
+  @@index([customerId])
+  @@index([status])
+  @@index([businessId, status])
+  @@index([businessId, startTime])
+  @@index([businessId, paymentStatus])
+  @@index([businessId, paymentProcessor, refundProcessed])
+  @@index([businessId, transferStatus])
+  @@index([bookingGroupId])
+  PaymentLink PaymentLink[]
+  Notification Notification[]
+}
