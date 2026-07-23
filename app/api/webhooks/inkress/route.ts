@@ -32,7 +32,7 @@ function verifyWebhookSignature(payload: string, signature: string | null): bool
   const secret = process.env.INKRESS_WEBHOOK_SECRET;
 
   if (!secret) {
-    // Fail closed in production — an unsigned webhook must never be trusted there.
+    // Fail closed in production, an unsigned webhook must never be trusted there.
     if (process.env.NODE_ENV === 'production') {
       console.error('[INKRESS_WEBHOOK] INKRESS_WEBHOOK_SECRET is not set in production — rejecting webhook');
       return false;
@@ -263,7 +263,7 @@ async function handleSubscriptionCancelled(data: any) {
     }
 
     // If cancelAtPeriodEnd is set and period hasn't ended, keep ACTIVE status
-    // User paid for this period - they should retain access until it ends
+    // User paid for this period, they should retain access until it ends
     // The Supabase pg_cron job will set status to EXPIRED when period ends
     if (subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd) {
       const now = new Date();
@@ -374,6 +374,6 @@ async function createSubscriptionInvoice(subscriptionId: string, data: any) {
     return invoice;
   } catch (error) {
     console.error('[INKRESS_WEBHOOK] Error creating invoice:', error);
-    // Don't throw - invoice creation failure shouldn't fail the webhook
+    // Don't throw, invoice creation failure shouldn't fail the webhook
   }
 }
